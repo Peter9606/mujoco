@@ -20,6 +20,11 @@ Packs the first ``k_fast`` quadratic constraint rows into A/B panels, runs
 constraint rows into H. Matches
 ``mj-bench/official_scaling/so101_ixblas_stage.py`` for SO-101 (nv_pad=20,
 k_fast=48) and generalizes to other small dense Newton models.
+
+The Warp tile path remains the default. Enable this path explicitly with
+``MJW_IXBLAS_JTDAJ=1`` (or ``auto`` for Iluvatar-only). Whole-step A/B on
+BI-V150 showed the pack/GEMM/finish path slower than tile in both conditional
+and ordinary graphs (daihui/warp#9).
 """
 
 from __future__ import annotations
@@ -43,11 +48,15 @@ _GEMM = None
 
 
 def _ixblas_enabled() -> bool:
-  flag = os.environ.get("MJW_IXBLAS_JTDAJ", "auto").lower()
-  if flag in ("0", "off", "false", "no"):
+  # Default off: keep Warp tile as the production path. Opt in with 1/on/true
+  # or auto (Iluvatar only). See daihui/warp#9 BI-V150 whole-step A/B.
+  flag = os.environ.get("MJW_IXBLAS_JTDAJ", "0").lower()
+  if flag in ("0", "off", "false", "no", ""):
     return False
   if flag in ("1", "on", "true", "yes"):
     return True
+  if flag != "auto":
+    return False
   # auto: Iluvatar only
   try:
     dev = wp.get_device()
@@ -264,7 +273,7 @@ def try_get_stage(model: types.Model, nworld: int, njmax: int = 0) -> Optional[I
     return None
   if model.is_sparse or nworld <= 0:
     return None
-  if njmax == 0 and os.environ.get("MJW_IXBLAS_JTDAJ", "auto").lower() == "auto":
+  if njmax == 0 and os.environ.get("MJW_IXBLAS_JTDAJ", "0").lower() == "auto":
     return None
   # Fast path targets small dense Newton models (SO-101 class).
   if model.nv_pad > 64 or model.nv_pad < 4:

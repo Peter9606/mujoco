@@ -4030,7 +4030,7 @@ def _update_gradient(m: types.Model, d: types.Data, ctx: SolverContext, compact:
           block_dim=m.block_dim.update_gradient_JTDAJ_dense,
         )
       else:
-        # Iluvatar: optional ixBLAS strided-batched SGEMM for small dense Newton.
+        # Iluvatar: opt-in ixBLAS SGEMM (MJW_IXBLAS_JTDAJ=1|auto); tile is default.
         from mujoco.mjx.third_party.mujoco_warp._src.ixblas_jtdaj import try_get_stage  # noqa: PLC0415
 
         ix_stage = try_get_stage(m, d.nworld, d.njmax)
